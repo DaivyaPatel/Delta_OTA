@@ -1,3 +1,4 @@
+#include <assert.h>
 #include <inttypes.h>
 #include <stdio.h>
 #include "esp_heap_caps.h"
@@ -12,6 +13,19 @@
 
 static const char *TAG = "delta_ota";
 
+static const esp_partition_t *verify_partition(esp_partition_type_t type,
+                                               esp_partition_subtype_t subtype,
+                                               const char *label,
+                                               uint32_t expected_size)
+{
+    const esp_partition_t *part = esp_partition_find_first(type, subtype, label);
+    assert(part != NULL);
+    assert(part->size == expected_size);
+    ESP_LOGI(TAG, "Partition %-11s: offset=0x%06" PRIx32 ", size=%" PRIu32 " bytes [OK]",
+             part->label, part->address, part->size);
+    return part;
+}
+
 void app_main(void)
 {
     const esp_partition_t *running = esp_ota_get_running_partition();
@@ -25,5 +39,11 @@ void app_main(void)
              esp_get_free_heap_size(),
              esp_get_minimum_free_heap_size());
     ESP_LOGI(TAG, "Reset reason: %d", (int)esp_reset_reason());
+
+    verify_partition(ESP_PARTITION_TYPE_DATA, 0x40, "ota_journal", 8192);
+    verify_partition(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_OTA_0, "app_a", 0x180000);
+    verify_partition(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_OTA_1, "app_b", 0x180000);
+    verify_partition(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_COREDUMP, "coredump", 0x10000);
+
     ESP_LOGI(TAG, "========================================");
 }
