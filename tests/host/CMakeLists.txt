@@ -83,3 +83,20 @@ if(DEFINED HOST_LINK_FLAGS)
     target_link_options(test_journal PRIVATE ${HOST_LINK_FLAGS})
 endif()
 add_test(NAME journal COMMAND test_journal)
+
+set(OTA_DELTA_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../firmware/components/ota_delta)
+
+add_library(ota_delta STATIC
+    ${OTA_DELTA_DIR}/src/sdelta_lzss.c
+)
+target_include_directories(ota_delta PUBLIC ${OTA_DELTA_DIR}/include)
+target_link_libraries(ota_delta PUBLIC ota_protocol)
+target_compile_options(ota_delta PRIVATE ${HOST_COMPILE_FLAGS})
+
+add_executable(test_delta test_delta.c)
+target_link_libraries(test_delta PRIVATE unity ota_delta)
+target_compile_options(test_delta PRIVATE ${HOST_COMPILE_FLAGS})
+if(DEFINED HOST_LINK_FLAGS)
+    target_link_options(test_delta PRIVATE ${HOST_LINK_FLAGS})
+endif()
+add_test(NAME delta COMMAND test_delta)
