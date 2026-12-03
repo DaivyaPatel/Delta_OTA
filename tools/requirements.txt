@@ -1,0 +1,4 @@
+pyserial>=3.5
+pytest>=8.0.0
+hypothesis>=6.100.0
+click>=8.1.7
