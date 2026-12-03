@@ -275,6 +275,6 @@ class ProtocolClient:
                     last_err = ProtocolError(f"Received NACK (attempt {attempt + 1}/{max_retries})")
                     continue
                 last_err = ProtocolError(f"Unexpected reply msg_type=0x{reply.msg_type:02x} seq={reply.seq_num}")
-            except (CrcError, FrameTimeoutError) as exc:
+            except (CrcError, CobsError, FrameTimeoutError) as exc:
                 last_err = exc
         raise ProtocolError(f"Failed after {max_retries} retries: {last_err}")

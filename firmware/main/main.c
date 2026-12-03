@@ -9,6 +9,7 @@
 #include "ota_engine.h"
 #include "ota_journal_esp.h"
 #include "ota_protocol.h"
+#include "ota_supervisor.h"
 #include "uart_transport.h"
 
 #ifndef FW_VERSION_STR
@@ -58,6 +59,8 @@ void app_main(void)
              journal.current.state,
              journal.current.active_slot,
              journal.current.target_slot);
+
+    ESP_ERROR_CHECK(ota_supervisor_start(&journal));
 
     ESP_LOGI(TAG, "========================================");
     ESP_LOGI(TAG, "Entering OTA UART protocol mode (921600 baud)...");
