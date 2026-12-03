@@ -6,6 +6,8 @@
 #include "esp_ota_ops.h"
 #include "esp_partition.h"
 #include "esp_system.h"
+#include "ota_protocol.h"
+#include "uart_transport.h"
 
 #ifndef FW_VERSION_STR
 #define FW_VERSION_STR CONFIG_DELTA_OTA_FW_VERSION
@@ -46,4 +48,25 @@ void app_main(void)
     verify_partition(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_COREDUMP, "coredump", 0x10000);
 
     ESP_LOGI(TAG, "========================================");
+    ESP_LOGI(TAG, "Entering OTA UART protocol mode (921600 baud)...");
+
+    static ota_transport_t uart_transport;
+    static ota_uart_ctx_t uart_ctx;
+    ESP_ERROR_CHECK(ota_uart_transport_init(&uart_transport, &uart_ctx,
+                                            UART_NUM_0, 921600,
+                                            UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE,
+                                            true));
+
+    static ota_frame_t rx_frame;
+    static ota_frame_t tx_frame;
+    for (;;) {
+        int rc = ota_proto_recv_frame(&uart_transport, &rx_frame, 1000U);
+        if (rc == OTA_PROTO_OK) {
+            if (rx_frame.msg_type == OTA_MSG_PING) {
+                tx_frame = rx_frame;
+                tx_frame.msg_type = OTA_MSG_PONG;
+                ota_proto_send_frame(&uart_transport, &tx_frame, 1000U);
+            }
+        }
+    }
 }
