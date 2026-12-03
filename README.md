@@ -17,7 +17,7 @@ Delta_OTA/
 ├── firmware/
 │   ├── CMakeLists.txt
 │   ├── bootloader_components/   # Custom 2nd-stage bootloader hooks
-│   ├── components/              # Core C modules (protocol, journal, delta, supervisor)
+│   ├── components/              # Core C modules (ota_protocol, journal, delta, supervisor)
 │   └── main/                    # Application entry point, Kconfig, & transport drivers
 ├── tools/                       # Host Python delta generator, CLI & fault injector
 └── tests/
