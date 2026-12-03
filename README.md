@@ -69,3 +69,8 @@ cmake --build tests/host/build
 ctest --test-dir tests/host/build --output-on-failure
 pytest tests/host -v
 ```
+
+### Generating a Differential Patch (`SDELTA` v1)
+```bash
+python -m tools.delta_gen v1.bin v2.bin v1_to_v2.sdelta
+```
