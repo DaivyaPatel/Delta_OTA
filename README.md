@@ -54,3 +54,10 @@ idf.py -p <PORT> flash monitor
 ```
 
 The embedded firmware version is configurable via `CONFIG_DELTA_OTA_FW_VERSION` in `menuconfig` (or `-DFW_VERSION_STR="x.y.z"`). Default settings in `firmware/sdkconfig.defaults` enable the custom partition table at `0xA000`, ELF flash coredumps with CRC32 verification, bootloader rollback support, and the hardware Task Watchdog (5s panic timeout). On boot, `app_main` logs the active slot (`app_a`/`app_b`), free heap, and validates `ota_journal`, `app_a`, `app_b`, and `coredump` partition bindings.
+
+### Host Tooling Setup
+```bash
+python -m venv .venv
+.venv/Scripts/activate   # or source .venv/bin/activate on Linux/macOS
+pip install -r tools/requirements.txt
+```
