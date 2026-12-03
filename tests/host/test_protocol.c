@@ -87,9 +87,93 @@ static void test_send_frame_wire_encoding_and_crc(void)
     TEST_ASSERT_EQUAL_HEX32(expected_crc, wire_crc);
 }
 
+static void test_recv_frame_roundtrip_and_resync(void)
+{
+    mem_ring_t ring = {0};
+    ota_transport_t t = {
+        .read = ring_read,
+        .write = ring_write,
+        .flush = ring_flush,
+        .ctx = &ring,
+    };
+
+    /* Inject invalid COBS noise + 0x00 delimiter before the valid frame */
+    const uint8_t noise[] = {0x00U, 0xFFU, 0x11U, 0x22U, 0x00U, 0x00U};
+    TEST_ASSERT_EQUAL_INT((int)sizeof(noise), ring_write(&ring, noise, sizeof(noise), 100U));
+
+    ota_frame_t tx = {
+        .version = OTA_PROTO_VERSION,
+        .msg_type = OTA_MSG_PATCH_CHUNK,
+        .seq_num = 42U,
+        .payload_len = 1024U,
+    };
+    for (size_t i = 0U; i < tx.payload_len; i++) {
+        tx.payload[i] = (uint8_t)((i * 7U) ^ (i >> 2U));
+    }
+    TEST_ASSERT_EQUAL_INT(OTA_PROTO_OK, ota_proto_send_frame(&t, &tx, 100U));
+
+    ota_frame_t rx = {0};
+    TEST_ASSERT_EQUAL_INT(OTA_PROTO_OK, ota_proto_recv_frame(&t, &rx, 100U));
+    TEST_ASSERT_EQUAL_HEX8(tx.version, rx.version);
+    TEST_ASSERT_EQUAL_HEX8(tx.msg_type, rx.msg_type);
+    TEST_ASSERT_EQUAL_UINT16(tx.seq_num, rx.seq_num);
+    TEST_ASSERT_EQUAL_UINT16(tx.payload_len, rx.payload_len);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(tx.payload, rx.payload, tx.payload_len);
+}
+
+static void test_recv_frame_rejects_bitflips(void)
+{
+    ota_frame_t tx = {
+        .version = OTA_PROTO_VERSION,
+        .msg_type = OTA_MSG_OTA_START,
+        .seq_num = 7U,
+        .payload_len = 16U,
+    };
+    for (size_t i = 0U; i < tx.payload_len; i++) {
+        tx.payload[i] = (uint8_t)(i + 1U);
+    }
+
+    mem_ring_t clean_ring = {0};
+    ota_transport_t clean_t = {
+        .read = ring_read,
+        .write = ring_write,
+        .flush = ring_flush,
+        .ctx = &clean_ring,
+    };
+    TEST_ASSERT_EQUAL_INT(OTA_PROTO_OK, ota_proto_send_frame(&clean_t, &tx, 100U));
+
+    /* Decode to raw, flip 1 bit at every byte position (header, payload, CRC), re-encode */
+    uint8_t raw[OTA_PROTO_MAX_RAW_FRAME];
+    size_t raw_len = 0U;
+    TEST_ASSERT_EQUAL_INT(0, ota_cobs_decode(clean_ring.buf, clean_ring.head - 1U, raw, sizeof(raw), &raw_len));
+
+    for (size_t pos = 0U; pos < raw_len; pos++) {
+        uint8_t corrupted_raw[OTA_PROTO_MAX_RAW_FRAME];
+        memcpy(corrupted_raw, raw, raw_len);
+        corrupted_raw[pos] ^= 0x01U;
+
+        mem_ring_t bad_ring = {0};
+        ota_transport_t bad_t = {
+            .read = ring_read,
+            .write = ring_write,
+            .flush = ring_flush,
+            .ctx = &bad_ring,
+        };
+        size_t enc_len = ota_cobs_encode(corrupted_raw, raw_len, bad_ring.buf, sizeof(bad_ring.buf));
+        TEST_ASSERT_GREATER_THAN_UINT32(0U, (uint32_t)enc_len);
+        bad_ring.head = enc_len;
+
+        ota_frame_t rx = {0};
+        int rc = ota_proto_recv_frame(&bad_t, &rx, 100U);
+        TEST_ASSERT_EQUAL_INT(OTA_PROTO_ERR_CRC, rc);
+    }
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_send_frame_wire_encoding_and_crc);
+    RUN_TEST(test_recv_frame_roundtrip_and_resync);
+    RUN_TEST(test_recv_frame_rejects_bitflips);
     return UNITY_END();
 }
