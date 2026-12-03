@@ -11,4 +11,5 @@ idf_component_register(
         ota_delta
         ota_journal
         ota_protocol
+        ota_supervisor
 )
