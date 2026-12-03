@@ -6,6 +6,7 @@
 #include "esp_ota_ops.h"
 #include "esp_partition.h"
 #include "esp_system.h"
+#include "ota_engine.h"
 #include "ota_journal_esp.h"
 #include "ota_protocol.h"
 #include "uart_transport.h"
@@ -68,16 +69,14 @@ void app_main(void)
                                             UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE,
                                             true));
 
-    static ota_frame_t rx_frame;
-    static ota_frame_t tx_frame;
+    static ota_engine_cfg_t engine_cfg = {
+        .transport = &uart_transport,
+        .journal = &journal,
+        .fw_version = FW_VERSION_STR,
+        .crash_report_pending = false,
+    };
+
     for (;;) {
-        int rc = ota_proto_recv_frame(&uart_transport, &rx_frame, 1000U);
-        if (rc == OTA_PROTO_OK) {
-            if (rx_frame.msg_type == OTA_MSG_PING) {
-                tx_frame = rx_frame;
-                tx_frame.msg_type = OTA_MSG_PONG;
-                ota_proto_send_frame(&uart_transport, &tx_frame, 1000U);
-            }
-        }
+        ota_engine_poll(&engine_cfg, 1000U);
     }
 }

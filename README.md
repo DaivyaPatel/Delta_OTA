@@ -70,7 +70,9 @@ ctest --test-dir tests/host/build --output-on-failure
 pytest tests/host -v
 ```
 
-### Generating a Differential Patch (`SDELTA` v1)
+### Generating & Flashing a Differential Patch (`SDELTA` v1)
 ```bash
 python -m tools.delta_gen v1.bin v2.bin v1_to_v2.sdelta
+python -m tools.ota_cli status -p COM25
+python -m tools.ota_cli flash v1_to_v2.sdelta -p COM25
 ```
