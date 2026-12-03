@@ -88,6 +88,7 @@ set(OTA_DELTA_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../firmware/components/ota_delt
 
 add_library(ota_delta STATIC
     ${OTA_DELTA_DIR}/src/sdelta_lzss.c
+    ${OTA_DELTA_DIR}/src/sdelta_apply.c
 )
 target_include_directories(ota_delta PUBLIC ${OTA_DELTA_DIR}/include)
 target_link_libraries(ota_delta PUBLIC ota_protocol)
