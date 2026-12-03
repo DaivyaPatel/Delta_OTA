@@ -1,0 +1,9 @@
+menu "Delta OTA Firmware Configuration"
+
+    config DELTA_OTA_FW_VERSION
+        string "Firmware Version String"
+        default "1.0.0"
+        help
+            Semantic version string embedded into the application binary.
+
+endmenu
