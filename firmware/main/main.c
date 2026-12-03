@@ -6,6 +6,7 @@
 #include "esp_ota_ops.h"
 #include "esp_partition.h"
 #include "esp_system.h"
+#include "ota_journal_esp.h"
 #include "ota_protocol.h"
 #include "uart_transport.h"
 
@@ -46,6 +47,16 @@ void app_main(void)
     verify_partition(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_OTA_0, "app_a", 0x180000);
     verify_partition(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_OTA_1, "app_b", 0x180000);
     verify_partition(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_COREDUMP, "coredump", 0x10000);
+
+    static ota_journal_t journal;
+    static ota_flash_hal_t journal_hal;
+    static ota_journal_esp_ctx_t journal_ctx;
+    ESP_ERROR_CHECK(ota_journal_esp_open(&journal, &journal_hal, &journal_ctx));
+    ESP_LOGI(TAG, "Journal: seq=%" PRIu32 ", state=%u, active_slot=%u, target_slot=%u",
+             journal.current.seq_num,
+             journal.current.state,
+             journal.current.active_slot,
+             journal.current.target_slot);
 
     ESP_LOGI(TAG, "========================================");
     ESP_LOGI(TAG, "Entering OTA UART protocol mode (921600 baud)...");
