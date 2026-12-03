@@ -77,3 +77,10 @@ python -m tools.ota_cli status -p COM25
 python -m tools.ota_cli flash v1_to_v2.sdelta -p COM25
 python -m tools.ota_cli crash-report -p COM25 --elf firmware/build/delta_ota.elf
 ```
+
+### Hardware-in-the-Loop (HIL) Fault-Injection Tests
+```bash
+pytest tests/hil/test_bitflip.py -v
+pytest tests/hil/test_powerloss.py -v
+pytest tests/hil/test_poison_rollback.py -v -s
+```

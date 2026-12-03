@@ -13,6 +13,8 @@ typedef struct {
 } rtc_crash_crumb_t;
 
 RTC_NOINIT_ATTR static rtc_crash_crumb_t s_rtc_crumb;
+static ota_crash_report_t s_cached_report;
+static bool s_has_cached_report = false;
 
 void ota_crash_init(const ota_journal_t *journal)
 {
@@ -23,11 +25,18 @@ void ota_crash_init(const ota_journal_t *journal)
         s_rtc_crumb.magic = RTC_CRASH_MAGIC;
         s_rtc_crumb.reset_reason = (uint32_t)esp_reset_reason();
         s_rtc_crumb.failed_slot = journal->current.target_slot;
-    } else if (journal->current.state == OTA_STATE_ROLLBACK &&
-               s_rtc_crumb.magic != RTC_CRASH_MAGIC) {
-        s_rtc_crumb.magic = RTC_CRASH_MAGIC;
-        s_rtc_crumb.reset_reason = (uint32_t)esp_reset_reason();
-        s_rtc_crumb.failed_slot = (journal->current.active_slot ^ 1U);
+        s_has_cached_report = false;
+    } else if (journal->current.state == OTA_STATE_ROLLBACK ||
+               esp_core_dump_image_check() == ESP_OK) {
+        if (s_rtc_crumb.magic != RTC_CRASH_MAGIC) {
+            s_rtc_crumb.magic = RTC_CRASH_MAGIC;
+            s_rtc_crumb.reset_reason = (uint32_t)esp_reset_reason();
+            s_rtc_crumb.failed_slot = (journal->current.active_slot ^ 1U);
+        }
+        /* Extract coredump summary BEFORE UART0 enters binary OTA mode */
+        s_has_cached_report = false;
+        ota_crash_extract(journal, &s_cached_report);
+        s_has_cached_report = true;
     }
 }
 
@@ -39,13 +48,18 @@ bool ota_crash_is_pending(const ota_journal_t *journal)
     if (journal->current.state == OTA_STATE_ROLLBACK) {
         return true;
     }
-    return (esp_core_dump_image_check() == ESP_OK);
+    return s_has_cached_report;
 }
 
 esp_err_t ota_crash_extract(const ota_journal_t *journal, ota_crash_report_t *out)
 {
     if (journal == NULL || out == NULL) {
         return ESP_ERR_INVALID_ARG;
+    }
+
+    if (s_has_cached_report) {
+        *out = s_cached_report;
+        return ESP_OK;
     }
 
     memset(out, 0, sizeof(*out));
@@ -90,6 +104,7 @@ esp_err_t ota_crash_clear(ota_journal_t *journal)
 
     esp_core_dump_image_erase();
     s_rtc_crumb.magic = 0U;
+    s_has_cached_report = false;
 
     if (journal->current.state == OTA_STATE_ROLLBACK) {
         ota_journal_record_t next = journal->current;

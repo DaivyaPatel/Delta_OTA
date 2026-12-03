@@ -1,7 +1,15 @@
+#include <stdarg.h>
 #include "uart_transport.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+
+static int silent_vprintf(const char *fmt, va_list args)
+{
+    (void)fmt;
+    (void)args;
+    return 0;
+}
 
 static int uart_read_cb(void *vctx, uint8_t *buf, size_t max_len, uint32_t timeout_ms)
 {
@@ -41,6 +49,7 @@ esp_err_t ota_uart_transport_init(ota_transport_t *transport,
     if (suppress_logs) {
         uart_wait_tx_done(port, pdMS_TO_TICKS(200));
         esp_log_level_set("*", ESP_LOG_NONE);
+        esp_log_set_vprintf(silent_vprintf);
     }
 
     uart_config_t cfg = {
