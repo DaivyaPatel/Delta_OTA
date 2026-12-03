@@ -101,3 +101,7 @@ if(DEFINED HOST_LINK_FLAGS)
     target_link_options(test_delta PRIVATE ${HOST_LINK_FLAGS})
 endif()
 add_test(NAME delta COMMAND test_delta)
+
+add_executable(sdelta_apply_cli sdelta_apply_cli.c)
+target_link_libraries(sdelta_apply_cli PRIVATE ota_delta)
+target_compile_options(sdelta_apply_cli PRIVATE ${HOST_COMPILE_FLAGS})
