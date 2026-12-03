@@ -3,5 +3,9 @@ idf_component_register(
         "main.c"
         "uart_transport.c"
     INCLUDE_DIRS "."
-    REQUIRES app_update esp_driver_uart esp_partition esp_system ota_delta ota_journal ota_protocol
+    REQUIRES app_update esp_driver_uart esp_partition esp_system ota_delta ota_engine ota_journal ota_protocol
 )
+
+if(DEFINED ENV{DELTA_OTA_FW_VERSION})
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE FW_VERSION_STR="$ENV{DELTA_OTA_FW_VERSION}")
+endif()

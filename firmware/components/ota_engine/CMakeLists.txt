@@ -1,0 +1,14 @@
+idf_component_register(
+    SRCS
+        "src/ota_engine.c"
+    INCLUDE_DIRS
+        "include"
+    REQUIRES
+        app_update
+        bootloader_support
+        esp_partition
+        esp_system
+        ota_delta
+        ota_journal
+        ota_protocol
+)
