@@ -84,3 +84,17 @@ pytest tests/hil/test_bitflip.py -v
 pytest tests/hil/test_powerloss.py -v
 pytest tests/hil/test_poison_rollback.py -v -s
 ```
+
+## Measured Benchmarks (ESP32-S3, UART @ 921600 baud)
+
+Reproduced via `python -m tools.benchmark`:
+
+| Metric | Measured Value |
+| :--- | :--- |
+| Minor update patch (`v1.0.0 -> v1.0.1`) | **1,472 B** vs 272,400 B (**99.5% reduction**) |
+| Code-shifting update (`v1.0.1 -> v1.0.2-bulk`) | **25,591 B** vs 272,592 B (**90.6% reduction**) |
+| `ota_delta` static RAM (`.data` + `.bss`) | **0 B** (`sdelta_ctx_t` ≤ 16 KB budget) |
+| `ota_engine` static RAM (incl. `sdelta_ctx_t` + 4 KB verify buf) | **19,314 B** |
+| Delta transfer time (`25 KB` patch @ 921600 baud) | **14.72 s** (25,397 B) |
+| 50% mid-flash reset resume | Resumed at **12,196/25,591 B**, remaining **13,395 B** in **8.61 s** |
+| 3-strike poison rollback + coredump recovery time | **12.66 s** |
