@@ -1,0 +1,15 @@
+idf_component_register(
+    SRCS
+        "src/ota_supervisor.c"
+    INCLUDE_DIRS
+        "include"
+    REQUIRES
+        app_update
+        bootloader_support
+        esp_partition
+        esp_system
+        esp_timer
+        freertos
+        ota_journal
+        ota_protocol
+)

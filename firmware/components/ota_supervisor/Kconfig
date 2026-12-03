@@ -1,0 +1,23 @@
+menu "Delta OTA Health Supervisor"
+
+    config OTA_VERIFY_WINDOW_MS
+        int "Verification stability window (ms)"
+        default 30000
+        range 1000 300000
+        help
+            Duration in milliseconds a newly flashed image must run stably
+            while passing heap and watchdog checks before being promoted to VALID.
+
+    config OTA_MIN_FREE_HEAP
+        int "Minimum free heap threshold (bytes)"
+        default 65536
+        help
+            Minimum free heap required throughout the verification window.
+
+    config OTA_MIN_LARGEST_BLOCK
+        int "Minimum largest contiguous free heap block (bytes)"
+        default 32768
+        help
+            Minimum largest 8-bit contiguous heap block required during verification.
+
+endmenu
