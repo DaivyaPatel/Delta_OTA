@@ -47,6 +47,17 @@ __attribute__((noinline)) static void poison_trigger_heap_leak(void)
 }
 #endif
 
+#ifdef OTA_BULK_TEST_ASSET
+__attribute__((noinline)) static void ota_bulk_test_hook(void)
+{
+    static volatile uint32_t s_sink = 0x12345678U;
+    for (uint32_t i = 0; i < 16U; i++) {
+        s_sink ^= (i * 0x9E3779B9U);
+    }
+    ESP_LOGD("bulk", "hook=0x%08x", (unsigned)s_sink);
+}
+#endif
+
 void poison_faults_check_and_trigger(void)
 {
 #ifdef POISON_NULL_DEREF
@@ -55,5 +66,7 @@ void poison_faults_check_and_trigger(void)
     poison_trigger_wdt_hang();
 #elif defined(POISON_HEAP_LEAK)
     poison_trigger_heap_leak();
+#elif defined(OTA_BULK_TEST_ASSET)
+    ota_bulk_test_hook();
 #endif
 }
