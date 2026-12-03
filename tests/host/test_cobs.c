@@ -80,6 +80,68 @@ static void test_cobs_encode_buffer_too_small(void)
     TEST_ASSERT_EQUAL_UINT32(0U, (uint32_t)ota_cobs_encode(in, sizeof(in), out, sizeof(out)));
 }
 
+static uint32_t xorshift32(uint32_t *state)
+{
+    uint32_t x = *state;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    *state = x;
+    return x;
+}
+
+static void test_cobs_roundtrip_10000_random(void)
+{
+    uint8_t raw[1024];
+    uint8_t enc[OTA_COBS_MAX_ENCODED_SIZE(1024)];
+    uint8_t dec[1024];
+    uint32_t rng = 0x12345678U;
+
+    for (uint32_t iter = 0U; iter < 10000U; iter++) {
+        size_t len = (size_t)(xorshift32(&rng) % 1025U);
+        for (size_t i = 0U; i < len; i++) {
+            uint32_t r = xorshift32(&rng);
+            /* Bias 15% toward 0x00 to exercise zero-splitting heavily */
+            raw[i] = ((r & 0xFFU) < 38U) ? 0x00U : (uint8_t)(r >> 8);
+        }
+
+        size_t enc_len = ota_cobs_encode(raw, len, enc, sizeof(enc));
+        TEST_ASSERT_GREATER_OR_EQUAL_UINT32(2U, (uint32_t)enc_len);
+        assert_no_internal_zeros(enc, enc_len);
+
+        size_t dec_len = 0U;
+        int rc = ota_cobs_decode(enc, enc_len - 1U, dec, sizeof(dec), &dec_len);
+        TEST_ASSERT_EQUAL_INT(0, rc);
+        TEST_ASSERT_EQUAL_UINT32((uint32_t)len, (uint32_t)dec_len);
+        if (len > 0U) {
+            TEST_ASSERT_EQUAL_UINT8_ARRAY(raw, dec, len);
+        }
+    }
+}
+
+static void test_cobs_decode_rejects_malformed(void)
+{
+    uint8_t dec[32];
+    size_t out_len = 0U;
+
+    /* Empty input */
+    const uint8_t dummy = 0x01U;
+    TEST_ASSERT_EQUAL_INT(-1, ota_cobs_decode(&dummy, 0U, dec, sizeof(dec), &out_len));
+
+    /* Unexpected zero inside frame */
+    const uint8_t bad_zero[] = {0x03U, 0x11U, 0x00U};
+    TEST_ASSERT_EQUAL_INT(-1, ota_cobs_decode(bad_zero, sizeof(bad_zero), dec, sizeof(dec), &out_len));
+
+    /* Code byte points past end of frame */
+    const uint8_t bad_len[] = {0x10U, 0x11U, 0x22U};
+    TEST_ASSERT_EQUAL_INT(-1, ota_cobs_decode(bad_len, sizeof(bad_len), dec, sizeof(dec), &out_len));
+
+    /* Destination buffer too small */
+    const uint8_t valid[] = {0x04U, 0xAAU, 0xBBU, 0xCCU};
+    uint8_t tiny[2];
+    TEST_ASSERT_EQUAL_INT(-1, ota_cobs_decode(valid, sizeof(valid), tiny, sizeof(tiny), &out_len));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -89,5 +151,7 @@ int main(void)
     RUN_TEST(test_cobs_encode_255_nonzero);
     RUN_TEST(test_cobs_encode_512_zeros);
     RUN_TEST(test_cobs_encode_buffer_too_small);
+    RUN_TEST(test_cobs_roundtrip_10000_random);
+    RUN_TEST(test_cobs_decode_rejects_malformed);
     return UNITY_END();
 }

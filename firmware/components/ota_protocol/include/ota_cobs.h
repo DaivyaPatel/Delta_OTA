@@ -22,6 +22,18 @@ extern "C" {
  */
 size_t ota_cobs_encode(const uint8_t *src, size_t src_len, uint8_t *dst, size_t dst_max);
 
+/**
+ * @brief Decode a COBS-encoded buffer (excluding trailing 0x00 delimiter).
+ *
+ * @param src      COBS-encoded bytes (without trailing 0x00).
+ * @param src_len  Number of encoded bytes.
+ * @param dst      Decoded output buffer.
+ * @param dst_max  Capacity of dst in bytes.
+ * @param out_len  Receives decoded byte count on success.
+ * @return 0 on success, -1 on malformed input or output buffer overflow.
+ */
+int ota_cobs_decode(const uint8_t *src, size_t src_len, uint8_t *dst, size_t dst_max, size_t *out_len);
+
 #ifdef __cplusplus
 }
 #endif
