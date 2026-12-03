@@ -25,6 +25,19 @@ Delta_OTA/
     └── hil/                     # Hardware-in-the-loop fault-injection tests
 ```
 
+## Flash Partition Layout (4 MB+)
+
+The partition table sits at `0xA000` (`CONFIG_PARTITION_TABLE_OFFSET=0xA000`) to give the custom 2nd-stage bootloader extra headroom:
+
+| Partition | Type / Subtype | Offset | Size | Purpose |
+| :--- | :--- | :--- | :--- | :--- |
+| `nvs` | `data / nvs` | `0x00B000` | 24 KB | Non-volatile key-value storage |
+| `otadata` | `data / ota` | `0x011000` | 8 KB | ESP-IDF OTA slot metadata |
+| `ota_journal` | `data / 0x40` | `0x013000` | 8 KB | Dual 4 KB ping-pong power-loss-safe journal |
+| `app_a` | `app / ota_0` | `0x020000` | 1.5 MB | Primary application slot (Slot A) |
+| `app_b` | `app / ota_1` | `0x1A0000` | 1.5 MB | Secondary application slot (Slot B) |
+| `coredump` | `data / coredump` | `0x320000` | 64 KB | ELF panic coredump storage |
+
 ## Build & Flash
 
 ### Prerequisites

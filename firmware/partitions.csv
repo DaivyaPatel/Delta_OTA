@@ -1,0 +1,8 @@
+# ESP-IDF Custom Partition Table (4 MB+ Flash, Partition Table at 0xA000)
+# Name,      Type, SubType,  Offset,   Size,     Flags
+nvs,         data, nvs,      0xB000,   0x6000,
+otadata,     data, ota,      0x11000,  0x2000,
+ota_journal, data, 0x40,     0x13000,  0x2000,
+app_a,       app,  ota_0,    0x20000,  0x180000,
+app_b,       app,  ota_1,    0x1A0000, 0x180000,
+coredump,    data, coredump, 0x320000, 0x10000,
