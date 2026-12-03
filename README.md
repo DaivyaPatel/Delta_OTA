@@ -1,6 +1,6 @@
 # Fault-Tolerant Delta OTA & Self-Healing Boot System
 
-An industrial-grade, power-loss-safe differential Over-The-Air (OTA) firmware update and self-healing boot architecture for the **ESP32** (ESP-IDF).
+An industrial-grade, power-loss-safe differential Over-The-Air (OTA) firmware update and self-healing boot architecture for the **ESP32 / ESP32-S3** (ESP-IDF v5.4+).
 
 ## Key Capabilities
 
@@ -18,15 +18,26 @@ Delta_OTA/
 │   ├── CMakeLists.txt
 │   ├── bootloader_components/   # Custom 2nd-stage bootloader hooks
 │   ├── components/              # Core C modules (protocol, journal, delta, supervisor)
-│   └── main/                    # Application entry point & transport drivers
+│   └── main/                    # Application entry point, Kconfig, & transport drivers
 ├── tools/                       # Host Python delta generator, CLI & fault injector
 └── tests/
     ├── host/                    # Host CMake/Unity & pytest unit/property tests
     └── hil/                     # Hardware-in-the-loop fault-injection tests
 ```
 
-## Prerequisites
+## Build & Flash
 
-- **ESP-IDF v5.2+** (`idf.py` configured for `esp32`)
+### Prerequisites
+- **ESP-IDF v5.4+**
 - **Python 3.10+**
 - **CMake 3.16+**
+
+### Building Firmware
+```bash
+cd firmware
+idf.py set-target esp32s3   # or esp32
+idf.py build
+idf.py -p <PORT> flash monitor
+```
+
+The embedded firmware version is configurable via `CONFIG_DELTA_OTA_FW_VERSION` in `menuconfig` (or `-DFW_VERSION_STR="x.y.z"`).
