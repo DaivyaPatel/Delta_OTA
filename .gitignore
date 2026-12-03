@@ -1,0 +1,29 @@
+# Reference / internal planning docs
+docs/
+
+# ESP-IDF build outputs
+firmware/build/
+firmware/sdkconfig
+firmware/sdkconfig.old
+firmware/managed_components/
+
+# Host C/C++ test builds
+tests/host/build/
+*.o
+*.a
+*.exe
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Generated artifacts & logs
+crash_reports/
+*.sdelta
+*.log
+.DS_Store
+Thumbs.db
