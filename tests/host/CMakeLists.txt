@@ -31,9 +31,17 @@ add_library(ota_protocol STATIC
     ${OTA_PROTO_DIR}/src/ota_crc32.c
     ${OTA_PROTO_DIR}/src/ota_cobs.c
     ${OTA_PROTO_DIR}/src/ota_protocol.c
+    ${OTA_PROTO_DIR}/src/ota_tcp_transport.c
 )
 target_include_directories(ota_protocol PUBLIC ${OTA_PROTO_DIR}/include)
 target_compile_options(ota_protocol PRIVATE ${HOST_COMPILE_FLAGS})
+if(WIN32)
+    target_link_libraries(ota_protocol PUBLIC ws2_32)
+endif()
+
+add_executable(tcp_loopback_client tcp_loopback_client.c)
+target_link_libraries(tcp_loopback_client PRIVATE ota_protocol)
+target_compile_options(tcp_loopback_client PRIVATE ${HOST_COMPILE_FLAGS})
 
 add_executable(test_crc32 test_crc32.c)
 target_link_libraries(test_crc32 PRIVATE unity ota_protocol)
