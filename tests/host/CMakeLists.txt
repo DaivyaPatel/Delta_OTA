@@ -23,5 +23,20 @@ target_compile_options(test_sanity PRIVATE ${HOST_COMPILE_FLAGS})
 if(DEFINED HOST_LINK_FLAGS)
     target_link_options(test_sanity PRIVATE ${HOST_LINK_FLAGS})
 endif()
-
 add_test(NAME sanity COMMAND test_sanity)
+
+set(OTA_PROTO_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../firmware/components/ota_protocol)
+
+add_library(ota_protocol STATIC
+    ${OTA_PROTO_DIR}/src/ota_crc32.c
+)
+target_include_directories(ota_protocol PUBLIC ${OTA_PROTO_DIR}/include)
+target_compile_options(ota_protocol PRIVATE ${HOST_COMPILE_FLAGS})
+
+add_executable(test_crc32 test_crc32.c)
+target_link_libraries(test_crc32 PRIVATE unity ota_protocol)
+target_compile_options(test_crc32 PRIVATE ${HOST_COMPILE_FLAGS})
+if(DEFINED HOST_LINK_FLAGS)
+    target_link_options(test_crc32 PRIVATE ${HOST_LINK_FLAGS})
+endif()
+add_test(NAME crc32 COMMAND test_crc32)
