@@ -66,3 +66,20 @@ if(DEFINED HOST_LINK_FLAGS)
     target_link_options(test_protocol PRIVATE ${HOST_LINK_FLAGS})
 endif()
 add_test(NAME protocol COMMAND test_protocol)
+
+set(OTA_JOURNAL_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../firmware/components/ota_journal)
+
+add_library(ota_journal STATIC
+    ${OTA_JOURNAL_DIR}/src/ota_journal.c
+)
+target_include_directories(ota_journal PUBLIC ${OTA_JOURNAL_DIR}/include)
+target_link_libraries(ota_journal PUBLIC ota_protocol)
+target_compile_options(ota_journal PRIVATE ${HOST_COMPILE_FLAGS})
+
+add_executable(test_journal test_journal.c)
+target_link_libraries(test_journal PRIVATE unity ota_journal)
+target_compile_options(test_journal PRIVATE ${HOST_COMPILE_FLAGS})
+if(DEFINED HOST_LINK_FLAGS)
+    target_link_options(test_journal PRIVATE ${HOST_LINK_FLAGS})
+endif()
+add_test(NAME journal COMMAND test_journal)
