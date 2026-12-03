@@ -61,3 +61,10 @@ python -m venv .venv
 .venv/Scripts/activate   # or source .venv/bin/activate on Linux/macOS
 pip install -r tools/requirements.txt
 ```
+
+### Host C Unit Tests (Unity + CMake)
+```bash
+cmake -B tests/host/build -S tests/host -G "MinGW Makefiles"
+cmake --build tests/host/build
+ctest --test-dir tests/host/build --output-on-failure
+```
