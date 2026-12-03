@@ -1,0 +1,11 @@
+idf_component_register(
+    SRCS
+        "ota_boot_hooks.c"
+    INCLUDE_DIRS
+        "."
+    REQUIRES
+        bootloader_support
+        esp_rom
+        log
+        spi_flash
+)
