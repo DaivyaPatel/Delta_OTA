@@ -62,9 +62,10 @@ python -m venv .venv
 pip install -r tools/requirements.txt
 ```
 
-### Host C Unit Tests (Unity + CMake)
+### Host Tests (Unity C + pytest)
 ```bash
 cmake -B tests/host/build -S tests/host -G "MinGW Makefiles"
 cmake --build tests/host/build
 ctest --test-dir tests/host/build --output-on-failure
+pytest tests/host -v
 ```
