@@ -30,6 +30,7 @@ set(OTA_PROTO_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../firmware/components/ota_prot
 add_library(ota_protocol STATIC
     ${OTA_PROTO_DIR}/src/ota_crc32.c
     ${OTA_PROTO_DIR}/src/ota_cobs.c
+    ${OTA_PROTO_DIR}/src/ota_protocol.c
 )
 target_include_directories(ota_protocol PUBLIC ${OTA_PROTO_DIR}/include)
 target_compile_options(ota_protocol PRIVATE ${HOST_COMPILE_FLAGS})
