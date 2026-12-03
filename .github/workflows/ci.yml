@@ -32,4 +32,4 @@ jobs:
 
       - name: Run Python property & interop tests
         run: |
-          pytest tests/host -v
+          python -m pytest tests/host -v
