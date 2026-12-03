@@ -1,6 +1,7 @@
 idf_component_register(
     SRCS
         "src/ota_supervisor.c"
+        "src/ota_crash.c"
     INCLUDE_DIRS
         "include"
     REQUIRES
@@ -9,6 +10,7 @@ idf_component_register(
         esp_partition
         esp_system
         esp_timer
+        espcoredump
         freertos
         ota_journal
         ota_protocol

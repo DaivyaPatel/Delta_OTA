@@ -75,4 +75,5 @@ pytest tests/host -v
 python -m tools.delta_gen v1.bin v2.bin v1_to_v2.sdelta
 python -m tools.ota_cli status -p COM25
 python -m tools.ota_cli flash v1_to_v2.sdelta -p COM25
+python -m tools.ota_cli crash-report -p COM25 --elf firmware/build/delta_ota.elf
 ```

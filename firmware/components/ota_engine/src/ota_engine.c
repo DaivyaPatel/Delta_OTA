@@ -6,6 +6,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "ota_crc32.h"
+#include "ota_crash.h"
 #include "ota_engine.h"
 #include "sdelta_apply.h"
 
@@ -110,9 +111,10 @@ static void handle_hello(const ota_engine_cfg_t *cfg, const ota_frame_t *rx)
     tx.payload_len = 36U;
 
     const ota_journal_record_t *cur = &cfg->journal->current;
+    bool crash_pending = cfg->crash_report_pending || ota_crash_is_pending(cfg->journal);
     tx.payload[0] = cur->active_slot;
     tx.payload[1] = cur->state;
-    tx.payload[2] = cfg->crash_report_pending ? OTA_FLAG_COREDUMP_PENDING : 0U;
+    tx.payload[2] = crash_pending ? OTA_FLAG_COREDUMP_PENDING : 0U;
     tx.payload[3] = cur->boot_attempts;
     put_u32_le(&tx.payload[4], cur->committed_target_offset);
     put_u32_le(&tx.payload[8], cur->committed_patch_offset);
@@ -345,6 +347,31 @@ esp_err_t ota_engine_poll(const ota_engine_cfg_t *cfg, uint32_t timeout_ms)
     case OTA_MSG_OTA_FINISH:
         handle_ota_finish(cfg, &rx);
         break;
+    case OTA_MSG_CRASH_REPORT: {
+        static ota_frame_t tx;
+        static ota_crash_report_t report;
+        memset(&tx, 0, sizeof(tx));
+        tx.version = OTA_PROTO_VERSION;
+        tx.msg_type = OTA_MSG_CRASH_REPORT;
+        tx.seq_num = rx.seq_num;
+        if (ota_crash_extract(cfg->journal, &report) == ESP_OK) {
+            tx.payload_len = sizeof(ota_crash_report_t);
+            memcpy(tx.payload, &report, sizeof(ota_crash_report_t));
+        }
+        ota_proto_send_frame(cfg->transport, &tx, 1000U);
+        break;
+    }
+    case OTA_MSG_CRASH_ACK: {
+        ota_crash_clear(cfg->journal);
+        static ota_frame_t ack;
+        memset(&ack, 0, sizeof(ack));
+        ack.version = OTA_PROTO_VERSION;
+        ack.msg_type = OTA_MSG_CHUNK_ACK;
+        ack.seq_num = rx.seq_num;
+        ack.payload_len = 8U;
+        ota_proto_send_frame(cfg->transport, &ack, 1000U);
+        break;
+    }
     default:
         send_nack(cfg, rx.seq_num, s_sess.expected_patch_offset, 0xFFU);
         break;

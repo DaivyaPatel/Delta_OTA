@@ -6,6 +6,7 @@
 #include "esp_ota_ops.h"
 #include "esp_partition.h"
 #include "esp_system.h"
+#include "ota_crash.h"
 #include "ota_engine.h"
 #include "ota_journal_esp.h"
 #include "ota_protocol.h"
@@ -60,6 +61,7 @@ void app_main(void)
              journal.current.active_slot,
              journal.current.target_slot);
 
+    ota_crash_init(&journal);
     ESP_ERROR_CHECK(ota_supervisor_start(&journal));
 
     ESP_LOGI(TAG, "========================================");

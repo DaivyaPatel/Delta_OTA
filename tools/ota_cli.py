@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import json
+import shutil
 import struct
+import subprocess
 import time
 import zlib
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -145,6 +148,102 @@ def flash_patch(
     }
 
 
+RESET_REASONS = {
+    0: "ESP_RST_UNKNOWN",
+    1: "ESP_RST_POWERON",
+    2: "ESP_RST_EXT",
+    3: "ESP_RST_SW",
+    4: "ESP_RST_PANIC",
+    5: "ESP_RST_INT_WDT",
+    6: "ESP_RST_TASK_WDT",
+    7: "ESP_RST_WDT",
+    8: "ESP_RST_DEEPSLEEP",
+    9: "ESP_RST_BROWNOUT",
+}
+
+
+def find_addr2line() -> Optional[str]:
+    for name in ("xtensa-esp32s3-elf-addr2line", "xtensa-esp32-elf-addr2line"):
+        found = shutil.which(name)
+        if found:
+            return found
+    espressif_tools = Path("C:/Espressif/tools/xtensa-esp-elf")
+    if espressif_tools.exists():
+        for exe in espressif_tools.rglob("xtensa-esp32s3-elf-addr2line.exe"):
+            return str(exe)
+    return None
+
+
+def symbolicate_addrs(elf_path: Optional[Path], addrs: list[int]) -> list[str]:
+    if not elf_path or not elf_path.exists() or not addrs:
+        return [f"0x{a:08x}" for a in addrs]
+    tool = find_addr2line()
+    if not tool:
+        return [f"0x{a:08x}" for a in addrs]
+    hex_addrs = [f"0x{a:08x}" for a in addrs]
+    res = subprocess.run(
+        [tool, "-pfiaC", "-e", str(elf_path), *hex_addrs],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if res.returncode != 0:
+        return hex_addrs
+    lines = [line.strip() for line in res.stdout.splitlines() if line.strip()]
+    return lines if len(lines) == len(addrs) else [res.stdout.strip()]
+
+
+def fetch_crash_report(
+    client: ProtocolClient,
+    elf_path: Optional[Path] = None,
+    ack: bool = True,
+) -> dict:
+    reply = client.send_and_wait_ack(
+        MsgType.CRASH_REPORT,
+        b"",
+        expected_ack=MsgType.CRASH_REPORT,
+        timeout_s=3.0,
+    )
+    if len(reply.payload) != 168:
+        raise ValueError(f"Unexpected CRASH_REPORT payload length: {len(reply.payload)}")
+
+    reset_reason, exc_pc, exc_cause, exc_vaddr = struct.unpack("<IIII", reply.payload[:16])
+    failed_slot, bt_depth, has_coredump, _res = struct.unpack("<BBBB", reply.payload[16:20])
+    (rollback_count,) = struct.unpack("<I", reply.payload[20:24])
+    exc_task = reply.payload[24:40].split(b"\x00", 1)[0].decode("utf-8", errors="replace")
+    regs = list(struct.unpack("<16I", reply.payload[40:104]))
+    bt_pcs = list(struct.unpack("<16I", reply.payload[104:168]))[:bt_depth]
+
+    sym_pc = symbolicate_addrs(elf_path, [exc_pc])[0] if exc_pc else "0x00000000"
+    sym_bt = symbolicate_addrs(elf_path, bt_pcs)
+
+    report = {
+        "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+        "reset_reason_code": reset_reason,
+        "reset_reason": RESET_REASONS.get(reset_reason, f"RST_{reset_reason}"),
+        "failed_slot": "app_a" if failed_slot == 0 else "app_b",
+        "rollback_count": rollback_count,
+        "has_coredump": bool(has_coredump),
+        "exc_task": exc_task,
+        "exc_pc": f"0x{exc_pc:08x}",
+        "exc_pc_symbol": sym_pc,
+        "exc_cause": exc_cause,
+        "exc_vaddr": f"0x{exc_vaddr:08x}",
+        "registers": {f"A{i}": f"0x{v:08x}" for i, v in enumerate(regs)},
+        "backtrace": sym_bt,
+    }
+
+    if ack:
+        client.send_and_wait_ack(
+            MsgType.CRASH_ACK,
+            b"",
+            expected_ack=MsgType.CHUNK_ACK,
+            timeout_s=3.0,
+        )
+
+    return report
+
+
 @click.group()
 def cli() -> None:
     """Fault-Tolerant Delta OTA Host CLI."""
@@ -197,6 +296,27 @@ def flash(patch_file: Path, port: Optional[str], baud: int, tcp: Optional[str]) 
         stats = flash_patch(client, patch_file, on_progress=progress)
         click.echo("")
         click.echo(json.dumps(stats, indent=2))
+    finally:
+        client.transport.close()
+
+
+@cli.command("crash-report")
+@click.option("--port", "-p", default=None, help="Serial port (e.g. COM25)")
+@click.option("--baud", "-b", default=921600, show_default=True)
+@click.option("--tcp", default=None, help="TCP endpoint host:port")
+@click.option("--elf", type=click.Path(exists=True, path_type=Path), default=None, help="Failed build .elf for addr2line")
+@click.option("--no-ack", is_flag=True, help="Do not erase coredump after reading")
+def crash_report(port: Optional[str], baud: int, tcp: Optional[str], elf: Optional[Path], no_ack: bool) -> None:
+    """Fetch, symbolicate, and save post-rollback crash diagnostics."""
+    client = _open_client(port, tcp, baud)
+    try:
+        report = fetch_crash_report(client, elf_path=elf, ack=not no_ack)
+        out_dir = Path("crash_reports")
+        out_dir.mkdir(exist_ok=True)
+        out_file = out_dir / f"crash_{int(time.time())}.json"
+        out_file.write_text(json.dumps(report, indent=2), encoding="utf-8")
+        click.echo(json.dumps(report, indent=2))
+        click.echo(f"Saved report to {out_file}")
     finally:
         client.transport.close()
 
